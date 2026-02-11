@@ -1,5 +1,5 @@
-FROM postgres:10.21
-MAINTAINER massimo@it20.info
+FROM postgres:16
+LABEL maintainer="massimo@it20.info"
 
 WORKDIR /
 
