@@ -69,109 +69,126 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Code:
-        ZipFile: >
-          const AWS = require("aws-sdk");
-          const response = require("cfn-response");
-          const docClient = new AWS.DynamoDB.DocumentClient();
-          exports.handler = function(event, context) {
-              console.log(JSON.stringify(event,null,2));
-              var params = {
-                TableName: event.ResourceProperties.DynamoTableName,
-                Item:{
-                    "name": "bucadibeppo",
-                    "restaurantcount": 0
-                }
-              };
-              docClient.put(params, function(err, data) { 
-                  if (err) {
-                    response.send(event, context, "FAILED", {});
-                  } 
-                  else {
-                    response.send(event, context, "SUCCESS", {});
-                  }
+        ZipFile: |
+          const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
+          const { DynamoDBDocumentClient, PutCommand } = require("@aws-sdk/lib-dynamodb");
+          const https = require("https");
+          const url = require("url");
+          const client = new DynamoDBClient({});
+          const docClient = DynamoDBDocumentClient.from(client);
+          
+          function sendResponse(event, context, status, data) {
+              return new Promise((resolve, reject) => {
+                  const responseBody = JSON.stringify({
+                      Status: status,
+                      Reason: "See CloudWatch Log Stream: " + context.logStreamName,
+                      PhysicalResourceId: context.logStreamName,
+                      StackId: event.StackId,
+                      RequestId: event.RequestId,
+                      LogicalResourceId: event.LogicalResourceId,
+                      Data: data
+                  });
+                  const parsedUrl = url.parse(event.ResponseURL);
+                  const options = {
+                      hostname: parsedUrl.hostname,
+                      port: 443,
+                      path: parsedUrl.path,
+                      method: "PUT",
+                      headers: { "Content-Type": "", "Content-Length": responseBody.length }
+                  };
+                  const req = https.request(options, (res) => resolve());
+                  req.on("error", (err) => reject(err));
+                  req.write(responseBody);
+                  req.end();
               });
-              var params = {
-                TableName: event.ResourceProperties.DynamoTableName,
-                Item:{
-                    "name": "outback",
-                    "restaurantcount": 0
-                }
-              };
-              docClient.put(params, function(err, data) { 
-                  if (err) {
-                    response.send(event, context, "FAILED", {});
-                  } 
-                  else {
-                    response.send(event, context, "SUCCESS", {});
+          }
+          
+          exports.handler = async function(event, context) {
+              console.log(JSON.stringify(event, null, 2));
+              if (event.RequestType === "Delete") {
+                  await sendResponse(event, context, "SUCCESS", {});
+                  return;
+              }
+              const tableName = event.ResourceProperties.DynamoTableName;
+              const restaurants = ["bucadibeppo", "outback", "ihop", "chipotle"];
+              try {
+                  for (const name of restaurants) {
+                      await docClient.send(new PutCommand({
+                          TableName: tableName,
+                          Item: { name: name, restaurantcount: 0 }
+                      }));
                   }
-              });
-              var params = {
-                TableName: event.ResourceProperties.DynamoTableName,
-                Item:{
-                    "name": "ihop",
-                    "restaurantcount": 0
-                }
-              };
-              docClient.put(params, function(err, data) { 
-                  if (err) {
-                    response.send(event, context, "FAILED", {});
-                  } 
-                  else {
-                    response.send(event, context, "SUCCESS", {});
-                  }
-              });
-              var params = {
-                TableName: event.ResourceProperties.DynamoTableName,
-                Item:{
-                    "name": "chipotle",
-                    "restaurantcount": 0
-                }
-              };
-              docClient.put(params, function(err, data) { 
-                  if (err) {
-                    response.send(event, context, "FAILED", {});
-                  } 
-                  else {
-                    response.send(event, context, "SUCCESS", {});
-                  }
-              });
+                  await sendResponse(event, context, "SUCCESS", {});
+              } catch (err) {
+                  console.error(err);
+                  await sendResponse(event, context, "FAILED", {});
+              }
           };
       Handler: index.handler
       Role:
         Fn::GetAtt: [ DDBLambdaRole , "Arn" ]
-      Runtime: nodejs14.x
+      Runtime: nodejs18.x
       Timeout: 60
 
   YelbDDBInitFunctionCache:
     Type: AWS::Lambda::Function
     Properties:
       Code:
-        ZipFile: >
-          const AWS = require("aws-sdk");
-          const response = require("cfn-response");
-          const docClient = new AWS.DynamoDB.DocumentClient();
-          exports.handler = function(event, context) {
-              console.log(JSON.stringify(event,null,2));
-              var params = {
-                TableName: event.ResourceProperties.DynamoTableName,
-                Item:{
-                    "counter": "pageviews",
-                    "pageviewscount": 0
-                }
-              };
-              docClient.put(params, function(err, data) { 
-                  if (err) {
-                    response.send(event, context, "FAILED", {});
-                  } 
-                  else {
-                    response.send(event, context, "SUCCESS", {});
-                  }
+        ZipFile: |
+          const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
+          const { DynamoDBDocumentClient, PutCommand } = require("@aws-sdk/lib-dynamodb");
+          const https = require("https");
+          const url = require("url");
+          const client = new DynamoDBClient({});
+          const docClient = DynamoDBDocumentClient.from(client);
+          
+          function sendResponse(event, context, status, data) {
+              return new Promise((resolve, reject) => {
+                  const responseBody = JSON.stringify({
+                      Status: status,
+                      Reason: "See CloudWatch Log Stream: " + context.logStreamName,
+                      PhysicalResourceId: context.logStreamName,
+                      StackId: event.StackId,
+                      RequestId: event.RequestId,
+                      LogicalResourceId: event.LogicalResourceId,
+                      Data: data
+                  });
+                  const parsedUrl = url.parse(event.ResponseURL);
+                  const options = {
+                      hostname: parsedUrl.hostname,
+                      port: 443,
+                      path: parsedUrl.path,
+                      method: "PUT",
+                      headers: { "Content-Type": "", "Content-Length": responseBody.length }
+                  };
+                  const req = https.request(options, (res) => resolve());
+                  req.on("error", (err) => reject(err));
+                  req.write(responseBody);
+                  req.end();
               });
+          }
+          
+          exports.handler = async function(event, context) {
+              console.log(JSON.stringify(event, null, 2));
+              if (event.RequestType === "Delete") {
+                  await sendResponse(event, context, "SUCCESS", {});
+                  return;
+              }
+              try {
+                  await docClient.send(new PutCommand({
+                      TableName: event.ResourceProperties.DynamoTableName,
+                      Item: { counter: "pageviews", pageviewscount: 0 }
+                  }));
+                  await sendResponse(event, context, "SUCCESS", {});
+              } catch (err) {
+                  console.error(err);
+                  await sendResponse(event, context, "FAILED", {});
+              }
           };
       Handler: index.handler
       Role:
         Fn::GetAtt: [ DDBLambdaRole , "Arn" ]
-      Runtime: nodejs14.x
+      Runtime: nodejs18.x
       Timeout: 60
       
   InitializeDynamoDBRestaurants:
@@ -203,7 +220,7 @@ Resources:
     Properties:
       CodeUri: s3://yelb-appserver-lambda/yelb-appserver-lambda.zip
       Handler: getvotes_adapter.getvotes_adapter
-      Runtime: ruby2.7
+      Runtime: ruby3.2
       Role: !GetAtt DDBLambdaRole.Arn
       Environment:
         Variables:
@@ -226,7 +243,7 @@ Resources:
     Properties:
       CodeUri: s3://yelb-appserver-lambda/yelb-appserver-lambda.zip
       Handler: getstats_adapter.getstats_adapter
-      Runtime: ruby2.7
+      Runtime: ruby3.2
       Role: !GetAtt DDBLambdaRole.Arn
       Environment:
         Variables:
@@ -249,7 +266,7 @@ Resources:
     Properties:
       CodeUri: s3://yelb-appserver-lambda/yelb-appserver-lambda.zip
       Handler: hostname_adapter.hostname_adapter
-      Runtime: ruby2.7
+      Runtime: ruby3.2
       Role: !GetAtt DDBLambdaRole.Arn
       Environment:
         Variables:
@@ -272,7 +289,7 @@ Resources:
     Properties:
       CodeUri: s3://yelb-appserver-lambda/yelb-appserver-lambda.zip
       Handler: pageviews_adapter.pageviews_adapter
-      Runtime: ruby2.7
+      Runtime: ruby3.2
       Role: !GetAtt DDBLambdaRole.Arn
       Environment:
         Variables:
@@ -295,7 +312,7 @@ Resources:
     Properties:
       CodeUri: s3://yelb-appserver-lambda/yelb-appserver-lambda.zip
       Handler: restaurant_adapter.restaurant_adapter
-      Runtime: ruby2.7
+      Runtime: ruby3.2
       Role: !GetAtt DDBLambdaRole.Arn
       Environment:
         Variables:
